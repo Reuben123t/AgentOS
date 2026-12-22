@@ -126,3 +126,7 @@ The repository also contains a reproducible installer-media builder in
 installer ISO and a separate Raspberry Pi 4 ARM64 image. The generated images
 are published as assets on the GitHub Releases page; they are deliberately not
 stored in Git because they are large binary files.
+
+## Keyboard-free device setup
+
+On the Pi, read `/boot/agentos-device-setup.txt` for the generated setup password and current Wi-Fi/LAN address. From any computer connected to the Pi hotspot, Ethernet, or the same LAN, open `http://<device-ip>:8787/setup`. The portal lets you choose Omarchy (x86-64 PC only), Kali, or Ubuntu, then installs development essentials and optional local coding agents. It is password-gated and safe to retry. OS replacement is not performed from the running system; it requires a separately confirmed image flash so the active disk cannot be erased accidentally.

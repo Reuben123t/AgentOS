@@ -66,8 +66,11 @@ podman run --rm \
       -R "mkdir /etc/systemd/system" -R "mkdir /var/lib/agentos" \
       -f /dev/null "$rootfs" >/dev/null 2>&1 || true
     debugfs -w -R "write /src/install-media/pi-firstboot.sh /usr/local/sbin/agentos-firstboot" "$rootfs" >/dev/null
+    debugfs -w -R "write /src/install-media/agentos-setup-runner.sh /usr/local/sbin/agentos-setup-runner" "$rootfs" >/dev/null
+    debugfs -w -R "write /src/install-media/agentos-setup.service /etc/systemd/system/agentos-setup.service" "$rootfs" >/dev/null
     debugfs -w -R "write /src/deploy/agentos-server-native.service /etc/systemd/system/agentos-server.service" "$rootfs" >/dev/null
     debugfs -w -R "set_inode_field /usr/local/sbin/agentos-firstboot mode 0100755" "$rootfs" >/dev/null
+    debugfs -w -R "set_inode_field /usr/local/sbin/agentos-setup-runner mode 0100755" "$rootfs" >/dev/null
     debugfs -w -R "write /src/install-media/agentos-firstboot.service /etc/systemd/system/agentos-firstboot.service" "$rootfs" >/dev/null
     # Enable the two services by installing the normal multi-user wants links.
     debugfs -w -R "mkdir /etc/systemd/system/multi-user.target.wants" "$rootfs" >/dev/null 2>&1 || true

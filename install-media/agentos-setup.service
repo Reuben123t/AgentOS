@@ -1,0 +1,13 @@
+[Unit]
+Description=AgentOS selected system and coding tools setup
+After=agentos-server.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/agentos/setup.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/agentos-setup-runner
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

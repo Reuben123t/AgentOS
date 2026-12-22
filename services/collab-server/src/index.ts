@@ -2,10 +2,12 @@ import "dotenv/config";
 import cors from "cors";
 import express, { Request, Response } from "express";
 import { createServer } from "node:http";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { networkInterfaces } from "node:os";
+import { spawn } from "node:child_process";
 import { Server, Socket } from "socket.io";
+import { setupPortal } from "./setup-portal.js";
 
 const MAX_MEMBERS = 4;
 type Task = { id: string; title: string; done: boolean; assignee?: string; priority?: "low" | "normal" | "high" };
@@ -28,11 +30,37 @@ let config = loadConfig();
 const saveConfig = () => { mkdirSync(dataDir, { recursive: true }); writeFileSync(configPath, JSON.stringify(config, null, 2)); };
 const record = (actor: string, type: string, message: string, target?: string) => { config.audit = [{ id: id(), at: now(), actor, type, message, target }, ...config.audit].slice(0, 500); saveConfig(); };
 const adminToken = process.env.ADMIN_TOKEN;
+const setupPassword = process.env.SETUP_PASSWORD;
+const deviceId = process.env.DEVICE_ID || "unregistered-device";
 const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, "");
 const localIps = () => Object.values(networkInterfaces()).flatMap((items) => (items ?? []).filter((item) => !item.internal && item.family === "IPv4").map((item) => item.address));
 const actor = (req: Request) => req.header("x-agentos-actor")?.slice(0, 80) || "administrator";
 const isAdmin = (req: Request) => Boolean(adminToken) && req.header("authorization") === `Bearer ${adminToken}`;
 const requireAdmin = (req: Request, res: Response): boolean => { if (!adminToken) { res.status(503).json({ error: "ADMIN_TOKEN is not configured" }); return false; } if (!isAdmin(req)) { res.status(401).json({ error: "Admin token required" }); return false; } return true; };
+const requireSetup = (req: Request, res: Response): boolean => { if (!setupPassword) { res.status(503).json({ error: "SETUP_PASSWORD is not configured" }); return false; } if (req.header("x-agentos-setup-password") !== setupPassword) { res.status(401).json({ error: "Device setup password required" }); return false; } return true; };
+const setupOs = ["omarchy", "kali", "ubuntu"] as const;
+const setupAgents = ["ollama", "aider", "nodejs", "python", "git", "build-essential"] as const;
+const setupConfigPath = join(dataDir, "setup.json");
+const setupRunner = process.env.SETUP_RUNNER || "/usr/local/sbin/agentos-setup-runner";
+const setupTargets = (process.arch === "x64" || process.arch === "ia32")
+  ? [
+      { id: "omarchy", label: "Omarchy", arch: "x86_64", supported: true, description: "AgentOS desktop/server base for x86-64 PCs." },
+      { id: "kali", label: "Kali Linux", arch: "x86_64", supported: true, description: "Security-focused Linux with AgentOS tools." },
+      { id: "ubuntu", label: "Ubuntu", arch: "x86_64", supported: true, description: "General-purpose Linux base for AgentOS." },
+    ]
+  : [
+      { id: "ubuntu", label: "Ubuntu", arch: "ARM64", supported: true, description: "General-purpose Linux base for this ARM64 device." },
+      { id: "kali", label: "Kali Linux", arch: "ARM64", supported: true, description: "Security-focused Linux with AgentOS tools." },
+      { id: "omarchy", label: "Omarchy", arch: "x86_64", supported: false, description: "Omarchy currently requires an x86-64 PC, not this ARM64 device." },
+    ];
+const setupAgentInfo = [
+  { id: "ollama", label: "Ollama local AI", description: "Local coding model runtime; model download is large.", default: true },
+  { id: "aider", label: "Aider coding agent", description: "Coding agent connected to the local model.", default: true },
+  { id: "nodejs", label: "Node.js", description: "JavaScript and TypeScript development.", default: true },
+  { id: "python", label: "Python", description: "Python, venv, pip, and build support.", default: true },
+  { id: "git", label: "Git + SSH", description: "Source control and repository access.", default: true },
+  { id: "build-essential", label: "Build tools", description: "Compilers, CMake, ripgrep, jq, and utilities.", default: true },
+];
 
 const rooms = new Map<string, RoomState>(); const members = new Map<string, Map<string, Member>>();
 const app = express(); app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") || true })); app.use(express.json({ limit: "64kb" }));
@@ -40,9 +68,36 @@ const httpServer = createServer(app); const io = new Server(httpServer, { cors: 
 const publishControl = () => io.emit("control:update", missionControl());
 const missionControl = () => ({ vms: config.vms, agents: config.agents, workspaces: config.workspaces, audit: config.audit.slice(0, 50), metrics: { activeRooms: rooms.size, connectedMembers: [...members.values()].reduce((n, list) => n + list.size, 0), vmAssigned: config.vms.filter((vm) => vm.status === "assigned").length, agentsEnabled: config.agents.filter((agent) => agent.enabled).length } });
 app.get("/health", (_req, res) => res.json({ ok: true, server: "AgentOS", publicUrl: publicUrl || null, maxMembers: MAX_MEMBERS, metrics: missionControl().metrics }));
+app.get("/setup", (_req, res) => { res.type("html").send(setupPortal); });
 app.get("/api/onboarding", (_req, res) => {
   const host = process.env.ONBOARDING_HOST || localIps()[0] || "agentos.local";
-  res.json({ host, url: publicUrl || `http://${host}:${port}`, wifi: process.env.HOTSPOT_SSID ? { ssid: process.env.HOTSPOT_SSID, password: process.env.HOTSPOT_PASSWORD || "", security: "WPA" } : null });
+  res.json({ host, url: publicUrl || `http://${host}:${port}`, setupUrl: `http://${host}:${port}/setup`, lanIps: localIps(), wifi: process.env.HOTSPOT_SSID ? { ssid: process.env.HOTSPOT_SSID, password: process.env.HOTSPOT_PASSWORD || "", security: "WPA" } : null });
+});
+app.get("/api/setup/status", (_req, res) => {
+  let setup: Record<string, unknown> | null = null;
+  try { setup = JSON.parse(readFileSync(setupConfigPath, "utf8")) as Record<string, unknown>; } catch { /* first visit */ }
+  const host = process.env.ONBOARDING_HOST || localIps()[0] || "agentos.local";
+  res.json({ deviceId, deviceName: setup?.deviceName || deviceId, configured: Boolean(setup), currentOs: process.platform, architecture: process.arch, lanIps: localIps(), setupUrl: `http://${host}:${port}/setup`, setupUrls: localIps().map((ip) => `http://${ip}:${port}/setup`), wifi: process.env.HOTSPOT_SSID ? { ssid: process.env.HOTSPOT_SSID, security: "WPA2" } : null, targets: setupTargets, agents: setupAgentInfo, setup });
+});
+app.post("/api/setup/config", (req, res) => {
+  if (!requireSetup(req, res)) return;
+  const { os, agents = [], deviceName = "" } = req.body as Record<string, unknown>;
+  if (typeof os !== "string" || !setupOs.includes(os as (typeof setupOs)[number])) return res.status(400).json({ error: "Choose a supported OS target" });
+  if (!Array.isArray(agents) || agents.length > setupAgents.length || !agents.every((agent) => typeof agent === "string" && setupAgents.includes(agent as (typeof setupAgents)[number]))) return res.status(400).json({ error: "Invalid essential tools or AI agents" });
+  const target = setupTargets.find((item) => item.id === os);
+  if (!target?.supported) return res.status(400).json({ error: `${target?.label || os} is not supported on this device (${process.arch})` });
+  if (typeof deviceName !== "string" || deviceName.length > 64) return res.status(400).json({ error: "Invalid device name" });
+  mkdirSync(dataDir, { recursive: true });
+  const plan = { deviceId, deviceName: deviceName.trim() || deviceId, os, agents, status: "queued", step: "Waiting for the setup runner", note: "The selected base is prepared in place. Replacing the OS requires a separate confirmed image flash.", updatedAt: now() };
+  writeFileSync(setupConfigPath, JSON.stringify(plan, null, 2));
+  record("device-setup", "setup.planned", `Setup plan selected: ${os} with ${agents.length} components`, deviceId);
+  if (existsSync(setupRunner)) {
+    const child = spawn(setupRunner, [], { detached: true, stdio: "ignore", env: { ...process.env, AGENTOS_SETUP_PLAN: setupConfigPath } });
+    child.unref();
+  } else {
+    plan.step = "Setup runner will start when the AgentOS image is installed"; writeFileSync(setupConfigPath, JSON.stringify(plan, null, 2));
+  }
+  res.status(202).json(plan);
 });
 app.get("/api/v1/mission-control", (req, res) => { if (requireAdmin(req, res)) res.json(missionControl()); });
 app.get("/api/v1/vms", (req, res) => { if (requireAdmin(req, res)) res.json(config.vms); });
