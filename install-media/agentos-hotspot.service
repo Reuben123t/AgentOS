@@ -1,0 +1,12 @@
+[Unit]
+Description=AgentOS setup Wi-Fi hotspot
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/agentos-hotspot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
