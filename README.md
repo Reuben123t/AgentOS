@@ -43,9 +43,15 @@ The Pi token stays in application memory for that session; it is not written to 
 - Node 22+ for a direct run, or Podman for the container run
 - `ROOM_SECRET` — required for every client connection
 - `ADMIN_TOKEN` — required for VM and agent administration
-- A private HTTPS reverse proxy or VPN for remote users
+- A public HTTPS reverse proxy/tunnel for remote users. Set `PUBLIC_URL` to that origin and keep `ROOM_SECRET` separate; the secret is sent through Socket.IO authentication, never as part of the URL.
 
-Do not expose the server directly to the internet without TLS and authentication. A Cloudflare quick tunnel is intentionally not part of this project.
+Do not expose the server directly to the internet without TLS and authentication. For a temporary public URL, install `cloudflared` on the server host and run:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+Use the printed `https://*.trycloudflare.com` URL in the desktop app, and share the independently generated `ROOM_SECRET`. This URL changes when the tunnel restarts. For a stable URL, use a named Cloudflare Tunnel or an HTTPS reverse proxy and set `PUBLIC_URL` accordingly.
 
 ## Quick local server run
 
@@ -57,7 +63,7 @@ npm run build -w @agentos/collab-server
 npm run start -w @agentos/collab-server
 ```
 
-Then open the desktop app, enter the server URL, room name, room secret, and display name.
+Then open the desktop app, enter the public HTTPS server URL, room name, room secret, and display name. The app holds the room secret only in memory; never commit it or put it in a GitHub release.
 
 ## Omarchy server setup
 
@@ -98,7 +104,14 @@ Agent definitions contain no provider API keys. Put credentials only in the cont
 
 ## Native builds
 
-GitHub Actions builds Windows and Linux installers on their own runners. Artifacts appear in the **Desktop builds** workflow after a successful run.
+GitHub Actions builds Windows and Linux installers on their own runners. Push a version tag to create a GitHub Release with the installers:
+
+```bash
+git tag v0.1.1
+git push origin v0.1.1
+```
+
+The **Release desktop clients** workflow attaches Linux AppImage/DEB and Windows MSI/EXE assets to the release. The existing **Desktop builds** workflow remains available for branch build artifacts.
 
 ```bash
 npm run check

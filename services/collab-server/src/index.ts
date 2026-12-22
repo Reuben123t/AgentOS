@@ -27,6 +27,7 @@ let config = loadConfig();
 const saveConfig = () => { mkdirSync(dataDir, { recursive: true }); writeFileSync(configPath, JSON.stringify(config, null, 2)); };
 const record = (actor: string, type: string, message: string, target?: string) => { config.audit = [{ id: id(), at: now(), actor, type, message, target }, ...config.audit].slice(0, 500); saveConfig(); };
 const adminToken = process.env.ADMIN_TOKEN;
+const publicUrl = process.env.PUBLIC_URL?.replace(/\/$/, "");
 const actor = (req: Request) => req.header("x-agentos-actor")?.slice(0, 80) || "administrator";
 const isAdmin = (req: Request) => Boolean(adminToken) && req.header("authorization") === `Bearer ${adminToken}`;
 const requireAdmin = (req: Request, res: Response): boolean => { if (!adminToken) { res.status(503).json({ error: "ADMIN_TOKEN is not configured" }); return false; } if (!isAdmin(req)) { res.status(401).json({ error: "Admin token required" }); return false; } return true; };
@@ -36,7 +37,7 @@ const app = express(); app.use(cors({ origin: process.env.CORS_ORIGIN?.split(","
 const httpServer = createServer(app); const io = new Server(httpServer, { cors: { origin: process.env.CORS_ORIGIN?.split(",") || true } });
 const publishControl = () => io.emit("control:update", missionControl());
 const missionControl = () => ({ vms: config.vms, agents: config.agents, workspaces: config.workspaces, audit: config.audit.slice(0, 50), metrics: { activeRooms: rooms.size, connectedMembers: [...members.values()].reduce((n, list) => n + list.size, 0), vmAssigned: config.vms.filter((vm) => vm.status === "assigned").length, agentsEnabled: config.agents.filter((agent) => agent.enabled).length } });
-app.get("/health", (_req, res) => res.json({ ok: true, server: "AgentOS", maxMembers: MAX_MEMBERS, metrics: missionControl().metrics }));
+app.get("/health", (_req, res) => res.json({ ok: true, server: "AgentOS", publicUrl: publicUrl || null, maxMembers: MAX_MEMBERS, metrics: missionControl().metrics }));
 app.get("/api/v1/mission-control", (req, res) => { if (requireAdmin(req, res)) res.json(missionControl()); });
 app.get("/api/v1/vms", (req, res) => { if (requireAdmin(req, res)) res.json(config.vms); });
 app.post("/api/v1/vms", (req, res) => { if (!requireAdmin(req, res)) return; const { id: vmId, label, endpoint, tags = [] } = req.body as Record<string, unknown>; if (!validText(vmId, 64) || !/^[a-z0-9-]+$/i.test(vmId) || !validText(label, 80) || !validText(endpoint, 500) || !Array.isArray(tags) || !tags.every((tag) => validText(tag, 32))) return res.status(400).json({ error: "Invalid VM definition" }); if (config.vms.some((vm) => vm.id === vmId)) return res.status(409).json({ error: "VM id already exists" }); const vm: Vm = { id: vmId, label, endpoint, status: "available", tags, lastActionAt: now() }; config.vms.push(vm); record(actor(req), "vm.registered", `Registered VM ${label}`, vmId); publishControl(); res.status(201).json(vm); });
