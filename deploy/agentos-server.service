@@ -1,0 +1,15 @@
+[Unit]
+Description=AgentOS collaboration server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/agentos-server.env
+ExecStart=/usr/bin/podman run --rm --name agentos-server --network host --env-file %h/.config/agentos-server.env -v %h/.local/share/agentos:/var/lib/agentos:Z localhost/agentos-server:latest
+ExecStop=/usr/bin/podman stop --ignore --time 10 agentos-server
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

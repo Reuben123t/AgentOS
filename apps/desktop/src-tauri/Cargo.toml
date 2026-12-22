@@ -4,6 +4,10 @@ version = "0.1.0"
 description = "AgentOS collaborative workspace"
 edition = "2021"
 
+[lib]
+name = "agentos_collab_lib"
+path = "src/lib.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

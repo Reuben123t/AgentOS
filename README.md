@@ -1,78 +1,94 @@
-# AgentOS Collab
+# AgentOS
 
-A small, self-hosted collaborative workspace for **up to four people and AI agents**. It ships as a desktop app for Windows and Linux, backed by a relay you control.
+**AgentOS is a server-backed collaboration program**, not a web site. Teams of up to four use native Windows/Linux desktop clients to share a room, see one another's pointers, work from one task board, and request work from configured AI agents.
 
-> This is a collaborative workstation application, not a replacement operating-system kernel. It keeps host-level file, terminal, and AI credentials under the local operator's control rather than silently sharing a whole computer.
+The repository is public. The running server is yours: deploy it on an Omarchy machine, a private Linux server, or another controlled host.
 
-## What works in the MVP
+## Features
 
-- Native **Windows** and **Linux** desktop builds via Tauri 2
-- Room capacity hard-limited to **4 connected members**
-- Live participant presence and labelled mouse pointers
-- Shared project brief and shared task board
-- AI work requests visible to every participant
-- Room-secret authentication and self-hosted relay
+- Windows and Linux desktop app (Tauri)
+- Dedicated Socket.IO collaboration server with a strict **four-member room limit**
+- Live labelled pointers, shared brief, tasks, and AI work-request lane
+- Admin-token protected VM inventory and team assignment
+- Admin-managed named AI-agent configurations (Ollama, OpenAI-compatible, or a custom bridge)
+- Persistent VM/agent configuration stored only on the server volume
+- Omarchy setup script and systemd user service
 
-## Quick start
+## Architecture
 
-### 1. Start the collaboration relay
+```text
+Windows/Linux AgentOS clients ── TLS/VPN ── AgentOS server (Omarchy/Linux)
+                                               ├─ rooms + live pointers
+                                               ├─ VM assignment inventory
+                                               └─ agent configuration inventory
+```
+
+A VM assignment is deliberately only an assignment record and connection reference. It does **not** provision a VM, store SSH keys, or grant shell access. Connect a cloud/VM provider only through a separately reviewed provider adapter.
+
+## Server requirements
+
+- Node 22+ for a direct run, or Podman for the container run
+- `ROOM_SECRET` — required for every client connection
+- `ADMIN_TOKEN` — required for VM and agent administration
+- A private HTTPS reverse proxy or VPN for remote users
+
+Do not expose the server directly to the internet without TLS and authentication. A Cloudflare quick tunnel is intentionally not part of this project.
+
+## Quick local server run
 
 ```bash
 cp .env.example .env
-# edit ROOM_SECRET before sharing the server
+# Set unique ROOM_SECRET and ADMIN_TOKEN values.
 npm install
-npm run dev:server
+npm run build -w @agentos/collab-server
+npm run start -w @agentos/collab-server
 ```
 
-The relay listens on `http://localhost:8787` by default and serves the browser app from the same address after `npm run build`.
+Then open the desktop app, enter the server URL, room name, room secret, and display name.
 
-### 2. Run the desktop client
+## Omarchy server setup
+
+On a dedicated Omarchy host, clone this public repository and run:
 
 ```bash
-npm run dev
-# or native desktop development
-npm run desktop:dev
+omarchy pkg add podman
+./scripts/setup-omarchy-server.sh
 ```
 
-Open **Connection**, enter the relay URL, room name, shared room secret, and your display name. Give those same room details to up to three other people.
+The script prompts locally for the room secret and admin token, stores them in `~/.config/agentos-server.env` with owner-only permissions, builds the server container, and enables `agentos-server.service` as a user service.
 
-### 3. Create installers
-
-The GitHub Actions workflow builds each platform. Locally:
+Useful commands:
 
 ```bash
+systemctl --user status agentos-server
+journalctl --user -u agentos-server -f
+systemctl --user restart agentos-server
+```
+
+For an always-on host, enable lingering for the dedicated server user from an administrator account:
+
+```bash
+sudo loginctl enable-linger <agentos-server-user>
+```
+
+## Admin panel
+
+In the desktop app:
+
+1. Connect to the server as usual.
+2. Select **Admin** and enter `ADMIN_TOKEN`. It remains only in app memory.
+3. Register a VM using an inventory/reference endpoint.
+4. Assign an available VM to a team member in the current room.
+5. Add an AI agent definition. See [`config/agents.example.json`](config/agents.example.json).
+
+Agent definitions contain no provider API keys. Put credentials only in the controlled server-side agent bridge you choose to run.
+
+## Native builds
+
+GitHub Actions builds Windows and Linux installers on their own runners. Artifacts appear in the **Desktop builds** workflow after a successful run.
+
+```bash
+npm run check
+npm run build
 npm run desktop:build
 ```
-
-Windows builds should be produced on Windows and Linux packages on Linux (or an equivalent CI runner).
-
-## Public web deployment
-
-The included `Dockerfile` serves both the website and the realtime relay on port `8787`:
-
-```bash
-docker build -t agentos-collab .
-docker run -d --name agentos -p 8787:8787 --env ROOM_SECRET=replace-with-a-long-random-secret agentos-collab
-```
-
-Place it behind HTTPS (for example, Cloudflare Tunnel, Fly.io, Railway, Render, or your own reverse proxy). The browser app automatically uses its current HTTPS origin as the relay address.
-
-## Security model
-
-- The relay rejects a fifth active connection in any room.
-- Set `ROOM_SECRET`; insecure empty-secret mode is only for local development.
-- The server only keeps collaboration state in memory. Restarting it clears rooms.
-- AI requests are collaboration records. An AI executor must be connected deliberately; this app does **not** grant remote users silent terminal or file-system access.
-
-## Next production upgrades
-
-1. Add persistent encrypted storage (Postgres + Redis).
-2. Add identity/OAuth and per-workspace roles.
-3. Add a reviewed local Agent Bridge for explicit file/terminal actions.
-4. Add encrypted WebRTC screen sharing and signed audit logs.
-
-## Repository layout
-
-- `apps/desktop` — React/Vite Tauri desktop application
-- `services/collab-server` — Socket.IO room relay
-- `.github/workflows` — Windows and Linux build pipeline
