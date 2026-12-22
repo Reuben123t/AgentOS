@@ -13,6 +13,7 @@ The repository is public. The running server is yours: deploy it on an Omarchy m
 - Admin-managed named AI-agent configurations (Ollama, OpenAI-compatible, or a custom bridge)
 - Persistent VM/agent configuration stored only on the server volume
 - Omarchy setup script and systemd user service
+- Native **Pi Node Console** inside the Windows/Linux/Omarchy client (Pi metrics, jobs, and AgentOS bridge state)
 
 ## Architecture
 
@@ -24,6 +25,18 @@ Windows/Linux AgentOS clients ── TLS/VPN ── AgentOS server (Omarchy/Linu
 ```
 
 A VM assignment is deliberately only an assignment record and connection reference. It does **not** provision a VM, store SSH keys, or grant shell access. Connect a cloud/VM provider only through a separately reviewed provider adapter.
+
+
+## Pi Node Console (Windows, Linux, and Omarchy)
+
+The **Pi Node** button in the native AgentOS app connects directly to your Pi over the LAN—no browser tab and no Cloudflare tunnel required.
+
+1. Open AgentOS on Windows, Linux, or Omarchy.
+2. Select **Pi Node**.
+3. Enter `http://pi-node.local:8080` and the Pi API token from your Pi Node credentials file.
+4. Select **Connect / Refresh**.
+
+The Pi token stays in application memory for that session; it is not written to the repository or server. The console shows Pi load, RAM, temperature, disk/network details, active jobs, and AgentOS bridge status.
 
 ## Server requirements
 
