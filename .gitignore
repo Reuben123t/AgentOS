@@ -7,3 +7,11 @@ dist/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 AgentOS-artifacts/
+data/
+*.tsbuildinfo
+*.pem
+*.key
+*.img
+*.img.xz
+*.iso
+*.ext4

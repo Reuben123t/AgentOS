@@ -8,13 +8,59 @@ export const setupPortal = String.raw`<!doctype html>
   </style>
 </head>
 <body><main>
-  <header><div><h1>AgentOS device setup</h1><p class="muted">Keyboard-free setup over the device hotspot or a direct LAN cable.</p></div><strong id="device">Connecting…</strong></header>
-  <section class="card"><h2>1. Connect this computer</h2><ol class="steps"><li>Use the displayed device password to join AgentOS Wi‑Fi, or connect the device and computer by Ethernet.</li><li>Open one of the setup addresses below in this browser.</li><li>Enter the device setup password, then choose the operating system and tools.</li></ol><div class="access" id="access"><div><small>Setup addresses</small><b>Loading…</b></div><div><small>Wi‑Fi network</small><b>Loading…</b></div><div><small>LAN addresses</small><b>Loading…</b></div></div></section>
-  <form id="setup" class="card"><h2>2. Configure the device</h2><label>Device setup password<input id="password" type="password" autocomplete="one-time-code" required /></label><label>Device name<input id="name" maxlength="64" placeholder="agentos-pi" /></label><h2>Choose the system</h2><p class="muted">This prepares the current device. Omarchy is for x86‑64 PCs; Ubuntu and Kali support ARM64 Pi devices. Replacing an operating system still requires a separate confirmed image flash.</p><div class="targets" id="targets"></div><h2>Install essentials and AI coding agents</h2><div class="agents" id="agents"></div><button id="submit" type="submit">Start AgentOS setup</button><p id="message" class="status" hidden></p></form>
-  <section class="card"><h2>What happens next</h2><p class="muted">AgentOS installs networking, Git, Node.js, Python, build tools, and the selected AI runtime. It records progress here and starts the collaboration server when complete. The setup is safe to retry.</p></section>
+  <header><div><h1>AgentOS device setup</h1><p class="muted">Keyboard-free setup over the device hotspot or a direct LAN cable.</p></div><strong id="device">Locked</strong></header>
+  <section class="card"><h2>1. Connect this computer</h2><ol class="steps"><li>Use the Wi-Fi password from the device setup file to join AgentOS Wi‑Fi, or connect the device and computer by Ethernet.</li><li>Only continue on a trusted private network.</li><li>Enter the device setup password, then choose a profile and tools.</li></ol><div class="access" id="access" hidden style="display:none"><div><small>Setup addresses</small><b>Loading…</b></div><div><small>Wi‑Fi network</small><b>Loading…</b></div><div><small>LAN addresses</small><b>Loading…</b></div></div></section>
+  <form id="setup" class="card"><h2>2. Configure the device</h2><label>Device setup password<input id="password" type="password" autocomplete="one-time-code" required /></label><button id="unlock" type="button">Unlock device</button><div id="options" hidden><label>Device name<input id="name" maxlength="64" placeholder="agentos-pi" /></label><h2>Record a preferred OS</h2><p class="muted">This saves a preference, not a distribution change. Omarchy is for x86‑64 PCs; Ubuntu and Kali support ARM64 Pi devices. Replacing an operating system still requires a separate confirmed image flash.</p><div class="targets" id="targets"></div><h2>Install essentials and AI coding agents</h2><div class="agents" id="agents"></div><button id="submit" type="submit">Start AgentOS setup</button></div><p id="message" class="status" hidden></p></form>
+  <section class="card"><h2>What happens next</h2><p class="muted">The device installs selected packages on the existing OS. AI tools are optional downloads from third parties. Review their sources before enabling them. Configure models and agent definitions separately.</p></section>
 </main><script>
 const $=id=>document.getElementById(id); const message=(text,kind='')=>{const el=$('message');el.hidden=false;el.textContent=text;el.className='status '+kind};
-async function load(){try{const r=await fetch('/api/setup/status');if(!r.ok)throw Error('Device setup service is unavailable');const s=await r.json();$('device').textContent=s.deviceId;$('name').value=s.deviceName||s.deviceId;const addresses=[...(s.setupUrls||[]),s.setupUrl].filter(Boolean);$('access').innerHTML='<div><small>Setup addresses</small><b>'+addresses.join('<br>')+'</b></div><div><small>Wi‑Fi network</small><b>'+(s.wifi?s.wifi.ssid+'<br><small>'+s.wifi.security+'</small>':'Use Ethernet / existing LAN')+'</b></div><div><small>LAN addresses</small><b>'+((s.lanIps||[]).join('<br>')||'Waiting for network')+'</b></div>';$('targets').innerHTML=s.targets.map((t,i)=>'<label class="target"><input type="radio" name="os" value="'+t.id+'" '+(i===0?'checked':'')+' '+(!t.supported?'disabled':'')+'><b>'+t.label+'</b><small>'+t.arch+' · '+(t.supported?'ready':'not supported on this device')+'</small><small>'+t.description+'</small></label>').join('');$('agents').innerHTML=s.agents.map(a=>'<label><input type="checkbox" name="agent" value="'+a.id+'" '+(a.default?'checked':'')+'><span><b>'+a.label+'</b><br><small>'+a.description+'</small></span></label>').join('');if(s.setup)message('Current setup: '+s.setup.status+'\n'+(s.setup.step||''),s.setup.status==='completed'?'success':'')}catch(e){message(e.message,'error')}}
-async function poll(){try{const r=await fetch('/api/setup/status');const s=await r.json();if(s.setup)message('Setup: '+s.setup.status+'\n'+(s.setup.step||'')+(s.setup.error?'\n'+s.setup.error:''),s.setup.status==='completed'?'success':s.setup.status==='failed'?'error':'');if(s.setup&&['completed','failed','blocked'].includes(s.setup.status))$('submit').disabled=false;else setTimeout(poll,2500)}catch(_){setTimeout(poll,4000)}}
-$('setup').addEventListener('submit',async e=>{e.preventDefault();$('submit').disabled=true;message('Starting setup…');const os=document.querySelector('input[name=os]:checked');const agents=[...document.querySelectorAll('input[name=agent]:checked')].map(x=>x.value);try{const r=await fetch('/api/setup/config',{method:'POST',headers:{'content-type':'application/json','x-agentos-setup-password':$('password').value},body:JSON.stringify({os:os.value,agents,deviceName:$('name').value})});const data=await r.json();if(!r.ok)throw Error(data.error||'Setup failed');message('Setup started. Keep this page open for progress.');poll()}catch(e){$('submit').disabled=false;message(e.message,'error')}});load();
+
+let password='', timer;
+const headers=()=>({'x-agentos-setup-password':password});
+function showPlan(plan){
+ clearTimeout(timer);
+ const busy=plan && ['queued','running'].includes(plan.status);
+ $('submit').disabled=!!busy;
+ if(plan)message([plan.status,plan.step,plan.error].filter(Boolean).join('\n'),plan.status==='failed'?'error':plan.status==='completed'?'success':'');
+ else message('Device unlocked.');
+ if(busy)timer=setTimeout(()=>load(true),2500);
+}
+function choice(parent,type,name,item,selected){
+ const label=document.createElement('label'), input=document.createElement('input');
+ input.type=type; input.name=name; input.value=item.id;input.checked=selected;input.disabled=item.supported===false;
+ if(type==='radio')label.className='target';
+ const span=document.createElement('span'),title=document.createElement('b'),details=document.createElement('small');
+ title.textContent=item.label; details.textContent=item.description;
+ span.append(title,document.createElement('br'),details);label.append(input,span);$(parent).append(label);
+}
+async function load(poll=false){
+ try{
+ const r=await fetch('/api/setup/status',{headers:headers(),redirect:'error'});
+ if(!r.ok)throw Error(r.status===401?'Check the device setup password.':'Device status unavailable.');
+ const s=await r.json();
+ if(!poll){
+ $('device').textContent=s.deviceId;
+ $('name').value=s.deviceName;
+ $('access').style.display='grid';$('access').hidden=false;
+ const slots=$('access').querySelectorAll('b');
+ slots[0].textContent=s.setupUrl;slots[1].textContent=s.wifi?.ssid||'Ethernet';slots[2].textContent=s.lanIps.join(', ');
+ const selected=s.setup?.os||s.targets.find(t=>t.supported)?.id;
+ s.targets.forEach(t=>choice('targets','radio','os',t,t.id===selected));
+ s.agents.forEach(a=>choice('agents','checkbox','agent',a,s.setup?.agents?.includes(a.id)??a.default));
+ $('password').disabled=true;$('unlock').hidden=true;$('options').hidden=false;
+ }
+ showPlan(s.setup)
+ }catch(e){message(e.message,'error');if(poll)timer=setTimeout(()=>load(true),5000)}
+}
+$('unlock').onclick=async()=>{password=$('password').value;$('unlock').disabled=true;await load();$('unlock').disabled=false};
+$('setup').onsubmit=async e=>{
+ e.preventDefault();
+ if($('options').hidden){$('unlock').click();return}
+ $('submit').disabled=true;
+ const data=new FormData(e.target);
+ try{
+ const r=await fetch('/api/setup/config',{method:'POST',redirect:'error',headers:{...headers(),'content-type':'application/json'},body:JSON.stringify({os:data.get('os'),agents:data.getAll('agent'),deviceName:$('name').value})});
+ const plan=await r.json();if(!r.ok)throw Error(plan.error||'Setup failed');showPlan(plan)
+ }catch(e){$('submit').disabled=false;message(e.message,'error')}
+};
 </script></body></html>`;

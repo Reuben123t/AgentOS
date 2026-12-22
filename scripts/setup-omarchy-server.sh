@@ -9,6 +9,10 @@ if [[ ! -f "$HOME/.config/agentos-server.env" ]]; then
   umask 077
   read -rsp "Room secret: " room; echo
   read -rsp "Admin token: " admin; echo
+  if [[ ! "$room" =~ ^[a-zA-Z0-9_-]{16,}$ || ! "$admin" =~ ^[a-zA-Z0-9_-]{16,}$ || "$room" == "$admin" ]]; then
+    echo "Use two distinct random tokens (16+ letters, digits, - or _)." >&2
+    exit 1
+  fi
   cat > "$HOME/.config/agentos-server.env" <<ENV
 ROOM_SECRET=$room
 ADMIN_TOKEN=$admin

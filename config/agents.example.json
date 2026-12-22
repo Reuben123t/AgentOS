@@ -1,4 +1,26 @@
 [
-  { "id": "planner", "label": "Planning agent", "provider": "openai-compatible", "model": "gpt-5", "enabled": true },
-  { "id": "local-coder", "label": "Local coding agent", "provider": "ollama", "model": "qwen2.5-coder", "enabled": false }
+  {
+    "id": "planner",
+    "label": "Planning agent",
+    "provider": "openai-compatible",
+    "model": "gpt-5",
+    "enabled": true,
+    "capabilities": [
+      "code",
+      "review"
+    ],
+    "concurrency": 1
+  },
+  {
+    "id": "local-coder",
+    "label": "Local coding agent",
+    "provider": "ollama",
+    "model": "qwen2.5-coder",
+    "enabled": false,
+    "capabilities": [
+      "code",
+      "review"
+    ],
+    "concurrency": 1
+  }
 ]

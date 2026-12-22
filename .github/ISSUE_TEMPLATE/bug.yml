@@ -1,0 +1,26 @@
+name: Report a bug
+description: A reproducible problem with a room, server, desktop build or device
+body:
+  - type: markdown
+    attributes:
+      value: "For sensitive reports follow SECURITY.md instead. Never include tokens, private URLs or raw device logs."
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      placeholder: "Commit or release, OS, Node, client or Pi board version"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the number of clients and what each person did.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true

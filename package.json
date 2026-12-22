@@ -2,13 +2,24 @@
   "name": "agentos-collab",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["apps/*", "services/*"],
+  "workspaces": [
+    "apps/*",
+    "services/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w @agentos/desktop",
     "dev:server": "npm run dev -w @agentos/collab-server",
     "build": "npm run build -w @agentos/desktop && npm run build -w @agentos/collab-server",
     "check": "npm run check -w @agentos/desktop && npm run check -w @agentos/collab-server",
     "desktop:dev": "npm run tauri:dev -w @agentos/desktop",
-    "desktop:build": "npm run tauri:build -w @agentos/desktop"
+    "desktop:build": "npm run tauri:build -w @agentos/desktop",
+    "init:local": "node scripts/init-local.mjs",
+    "test": "npm run build -w @agentos/collab-server && node --test tests/*.test.mjs",
+    "verify": "npm run check && npm test && npm run build -w @agentos/desktop",
+    "test:ui": "npm run build -w @agentos/collab-server && node tests/desktop.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "prettier": "3.10.3"
   }
 }

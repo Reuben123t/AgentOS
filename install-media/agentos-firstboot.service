@@ -2,7 +2,7 @@
 Description=AgentOS Raspberry Pi first boot setup
 After=network-online.target
 Wants=network-online.target
-Before=agentos-server.service
+ConditionPathExists=!/var/lib/agentos-firstboot.done
 
 [Service]
 Type=oneshot

@@ -5,6 +5,14 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+User=agentos
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/agentos
+CapabilityBoundingSet=
 EnvironmentFile=/etc/agentos/server.env
 WorkingDirectory=/opt/agentos
 ExecStart=/usr/bin/node services/collab-server/dist/index.js

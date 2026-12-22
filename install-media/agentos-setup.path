@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for an AgentOS provisioning request
+After=agentos-server.service
+
+[Path]
+PathChanged=/var/lib/agentos/setup.json
+Unit=agentos-setup.service
+
+[Install]
+WantedBy=multi-user.target
