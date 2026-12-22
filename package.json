@@ -1,26 +1,14 @@
 {
-  "name": "agentos",
+  "name": "agentos-collab",
   "private": true,
   "version": "0.1.0",
-  "type": "module",
+  "workspaces": ["apps/*", "services/*"],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit",
-    "tauri": "tauri"
-  },
-  "dependencies": {
-    "@tauri-apps/api": "^2.0.0",
-    "lucide-react": "^0.468.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.1"
+    "dev": "npm run dev -w @agentos/desktop",
+    "dev:server": "npm run dev -w @agentos/collab-server",
+    "build": "npm run build -w @agentos/desktop && npm run build -w @agentos/collab-server",
+    "check": "npm run check -w @agentos/desktop && npm run check -w @agentos/collab-server",
+    "desktop:dev": "npm run tauri:dev -w @agentos/desktop",
+    "desktop:build": "npm run tauri:build -w @agentos/desktop"
   }
 }
