@@ -5,7 +5,8 @@ type Member = { id: string; name: string; color: string; role: string };
 type Cursor = Member & { x: number; y: number };
 type Task = { id: string; title: string; done: boolean; assignee?: string; ai?: boolean };
 type Settings = { url: string; room: string; secret: string; name: string; color: string };
-const defaultSettings: Settings = { url: "http://localhost:8787", room: "my-team", secret: "", name: "", color: "#76e4f7" };
+const defaultRelay = typeof window !== "undefined" && /^https?:$/.test(window.location.protocol) ? window.location.origin : "http://localhost:8787";
+const defaultSettings: Settings = { url: defaultRelay, room: "my-team", secret: "", name: "", color: "#76e4f7" };
 const loadSettings = (): Settings => ({ ...defaultSettings, ...JSON.parse(localStorage.getItem("agentos-settings") || "{}") });
 
 export function App() {

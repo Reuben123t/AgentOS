@@ -2,6 +2,8 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 import { createServer } from "node:http";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Server, Socket } from "socket.io";
 
 const MAX_MEMBERS = 4;
@@ -14,6 +16,11 @@ const members = new Map<string, Map<string, Member>>();
 const app = express();
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") || true }));
 app.get("/health", (_req, res) => res.json({ ok: true, rooms: rooms.size, maxMembers: MAX_MEMBERS }));
+const webRoot = fileURLToPath(new URL("../../../apps/desktop/dist/", import.meta.url));
+if (existsSync(webRoot)) {
+  app.use(express.static(webRoot));
+  app.get("*", (_req, res) => res.sendFile("index.html", { root: webRoot }));
+}
 const httpServer = createServer(app);
 const io = new Server(httpServer, { cors: { origin: process.env.CORS_ORIGIN?.split(",") || true } });
 

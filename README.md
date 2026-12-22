@@ -24,7 +24,7 @@ npm install
 npm run dev:server
 ```
 
-The relay listens on `http://localhost:8787` by default.
+The relay listens on `http://localhost:8787` by default and serves the browser app from the same address after `npm run build`.
 
 ### 2. Run the desktop client
 
@@ -45,6 +45,17 @@ npm run desktop:build
 ```
 
 Windows builds should be produced on Windows and Linux packages on Linux (or an equivalent CI runner).
+
+## Public web deployment
+
+The included `Dockerfile` serves both the website and the realtime relay on port `8787`:
+
+```bash
+docker build -t agentos-collab .
+docker run -d --name agentos -p 8787:8787 --env ROOM_SECRET=replace-with-a-long-random-secret agentos-collab
+```
+
+Place it behind HTTPS (for example, Cloudflare Tunnel, Fly.io, Railway, Render, or your own reverse proxy). The browser app automatically uses its current HTTPS origin as the relay address.
 
 ## Security model
 
