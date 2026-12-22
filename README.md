@@ -118,3 +118,11 @@ npm run check
 npm run build
 npm run desktop:build
 ```
+
+## Boot media
+
+The repository also contains a reproducible installer-media builder in
+[`install-media/`](install-media/). It creates a bootable x86_64 Debian
+installer ISO and a separate Raspberry Pi 4 ARM64 image. The generated images
+are published as assets on the GitHub Releases page; they are deliberately not
+stored in Git because they are large binary files.

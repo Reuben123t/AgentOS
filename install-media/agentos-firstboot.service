@@ -1,0 +1,13 @@
+[Unit]
+Description=AgentOS Raspberry Pi first boot setup
+After=network-online.target
+Wants=network-online.target
+Before=agentos-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/agentos-firstboot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

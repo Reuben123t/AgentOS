@@ -1,0 +1,15 @@
+[Unit]
+Description=AgentOS collaboration server (native Node)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/agentos/server.env
+WorkingDirectory=/opt/agentos
+ExecStart=/usr/bin/node services/collab-server/dist/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -5,3 +5,5 @@ dist/
 .env.*
 !.env.example
 apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+AgentOS-artifacts/
