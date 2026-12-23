@@ -1,0 +1,32 @@
+[Unit]
+Description=AgentOS Connect team room and monitor
+After=systemd-vconsole-setup.service systemd-user-sessions.service NetworkManager.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+Environment=CONNECT_LAN=1
+DynamicUser=yes
+WorkingDirectory=/opt/agentos/connect
+ExecStartPre=-+/usr/bin/chvt 1
+ExecStartPre=-+/usr/bin/setfont -C /dev/tty1 /usr/share/consolefonts/Lat15-Terminus32x16.psf.gz
+ExecStart=/opt/agentos/bin/node /opt/agentos/connect/server.mjs
+Restart=always
+RestartSec=4
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVTDisallocate=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+IPAddressDeny=any
+IPAddressAllow=127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10
+MemoryMax=384M
+LimitCORE=0
+[Install]
+WantedBy=multi-user.target

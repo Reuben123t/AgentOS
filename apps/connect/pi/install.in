@@ -1,0 +1,65 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+root=''
+boot="$root/boot/firmware"
+system="$root/etc/systemd/system"
+remote="$root/usr/local/lib/agentos-remote"
+dest="$root/opt/agentos/connect"
+save="$root/var/backups/agentos-connect-v1"
+cd "$boot"
+status(){ printf '%s\n' "$1" > agentos-connect-status.txt; }
+fail(){ trap - ERR; status "Install stopped at line $1. Check the USB before retrying."; sync; exit 1; }
+trap 'fail "$LINENO"' ERR
+echo '@ORIGINAL@  connect-original.txt' | sha256sum -c -
+# Disarm first, even if the payload or the preflight fails.
+cp connect-original.txt connect-next.txt
+mv -f connect-next.txt cmdline.txt
+sync
+status 'Installing Connect. Please leave power connected.'
+echo '@PAYLOAD@  agentos-connect.tgz' | sha256sum -c -
+echo '@NORMAL@  connect-normal.txt' | sha256sum -c -
+test -x "$root/opt/agentos/bin/node"
+test -s "$root/opt/agentos/node_modules/socket.io/package.json"
+test -f "$root/var/lib/agentos-firstboot.done"
+test -f "$system/agentos-remote.service"
+test -f "$system/agentos-hotspot.service.d/network.conf"
+test -L "$system/getty.target.wants/getty@tty1.service"
+for new in "$save" "$dest" "$system/agentos-connect.service" "$system/getty@tty1.service" "$system/multi-user.target.wants/agentos-connect.service" "$system/agentos-remote.service.d/connect.conf"; do
+ test ! -e "$new"
+ test ! -L "$new"
+done
+echo "@CONNECT@  $remote/connect" | sha256sum -c -
+echo "@NETWORK@  $remote/network.py" | sha256sum -c -
+grep -q '^ts serve .*--tcp=8787 ' "$remote/connect"
+grep -q '/dev/tty1' "$remote/network.py"
+install -d -m 0700 "$save" "$save/package"
+cp -p "$remote/connect" "$remote/network.py" connect-original.txt "$save/"
+tar xzf agentos-connect.tgz --no-same-owner -C "$save/package"
+cd "$save/package"
+sha256sum -c SHA256SUMS
+install -d -m 0755 "$dest" "$system/agentos-remote.service.d"
+install -m 0644 index.html server.mjs "$dest/"
+install -m 0644 agentos-connect.service "$system/"
+# Leave the private setup routes on 8787. Only the new room listens on 8788.
+sed -e 's|/dev/tty1|/dev/tty8|g' -e '/^ts serve .*--tcp=8787 /a ts serve --bg --yes --tcp=8788 tcp://127.0.0.1:8788' -e '/^screen "On a device/i printf "%s\\n" "$ip4" > /run/agentos-connect-ip/private; chmod 0644 /run/agentos-connect-ip/private' "$save/connect" > connect.new
+bash -n connect.new
+grep -q 'agentos-connect-ip/private' connect.new
+sed -e 's|/dev/tty1|/dev/tty8|g' -e 's/Watch the Pi screen/Use Ctrl+Alt+F8 on the Pi/' "$save/network.py" > network.new
+printf '[Service]\nRuntimeDirectory=agentos-connect-ip\nRuntimeDirectoryMode=0755\n' > connect.conf
+install -m 0644 connect.conf "$system/agentos-remote.service.d/"
+install -m 0755 connect.new "$remote/connect.new"
+install -m 0644 network.new "$remote/network.py.new"
+mv -f "$remote/connect.new" "$remote/connect"
+mv -f "$remote/network.py.new" "$remote/network.py"
+cmp index.html "$dest/index.html"
+cmp server.mjs "$dest/server.mjs"
+cmp connect.new "$remote/connect"
+cmp network.new "$remote/network.py"
+ln -s ../agentos-connect.service "$system/multi-user.target.wants/agentos-connect.service"
+ln -s /dev/null "$system/getty@tty1.service"
+cd "$boot"
+cp connect-normal.txt connect-next.txt
+mv -f connect-next.txt cmdline.txt
+status 'Connect installed. Rebooting. Open http://<monitor-IP>:8788 on the same network.'
+sync

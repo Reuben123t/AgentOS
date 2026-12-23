@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AgentOS Connect</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :root {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color-scheme: dark;
+        color: #f3f6f6;
+        background: #091216;
+        --mint: #93f7c6;
+        --edge: #2c3e44;
+      }
+      body {
+        margin: auto;
+        max-width: 1160px;
+        padding: clamp(14px, 4vw, 48px);
+        min-height: 100vh;
+        background: radial-gradient(
+          ellipse at 20% 0%,
+          #123433,
+          transparent 60%
+        );
+      }
+      header,
+      .row,
+      nav,
+      .people {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header {
+        justify-content: space-between;
+        margin-bottom: 24px;
+      }
+      .brand {
+        font-weight: 700;
+        letter-spacing: -0.5px;
+        font-size: 1.15rem;
+      }
+      .brand span,
+      small,
+      .muted,
+      label {
+        color: #a3babe;
+      }
+      .logo {
+        font: bold 21px monospace;
+        background: var(--mint);
+        color: #10261f;
+        padding: 4px 7px;
+        border-radius: 9px;
+      }
+      .panel {
+        border: 1px solid var(--edge);
+        background: #101d22;
+        border-radius: 22px;
+        padding: clamp(16px, 3vw, 28px);
+        min-width: 0;
+      }
+      #login {
+        margin: 8vh auto 0;
+        max-width: 440px;
+        box-shadow: 0 24px 80px #0004;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0 0 12px;
+      }
+      h1 {
+        letter-spacing: -1.4px;
+        font-size: 2rem;
+      }
+      h2 {
+        font-size: 1.1rem;
+      }
+      label {
+        display: block;
+        font-size: 0.9rem;
+        margin: 14px 0;
+      }
+      input,
+      button,
+      textarea {
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--edge);
+        border-radius: 11px;
+        padding: 11px 13px;
+        background: #0a1519;
+        max-width: 100%;
+        min-width: 0;
+      }
+      input,
+      textarea {
+        width: 100%;
+        display: block;
+        margin-top: 5px;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 230px;
+      }
+      button {
+        font-weight: 650;
+        cursor: pointer;
+        background: #213239;
+      }
+      button:hover {
+        border-color: var(--mint);
+      }
+      :focus-visible {
+        outline: 2px solid var(--mint);
+      }
+      .primary {
+        background: var(--mint);
+        color: #10261f;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #login button {
+        width: 100%;
+        margin: 6px 0 12px;
+      }
+      #notice,
+      #error {
+        color: #ffd194;
+        overflow-wrap: anywhere;
+      }
+      #count,
+      .tag {
+        color: var(--mint);
+        font-size: 0.85rem;
+        font-weight: 650;
+        letter-spacing: 0.05em;
+      }
+      .people {
+        margin-bottom: 20px;
+      }
+      .people span {
+        border: 1px solid var(--edge);
+        padding: 5px 12px;
+        border-radius: 22px;
+        color: #b9ded5;
+        overflow-wrap: anywhere;
+        background: #162c2c;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+      }
+      #messages {
+        height: clamp(230px, 40vh, 520px);
+        overflow: auto;
+        margin: 16px 0;
+        scrollbar-width: thin;
+      }
+      article {
+        margin-bottom: 16px;
+        overflow-wrap: anywhere;
+      }
+      article div {
+        white-space: pre-wrap;
+      }
+      article b {
+        color: var(--mint);
+        font-size: 0.88rem;
+      }
+      #compose input {
+        flex: 1 1 130px;
+        margin: 0;
+      }
+      #compose button {
+        padding-inline: 12px;
+      }
+      #files div {
+        border-top: 1px solid var(--edge);
+        padding: 10px 0;
+      }
+      #files button:first-child {
+        flex: 1;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #files small {
+        display: block;
+        width: 100%;
+      }
+      #notes {
+        margin-bottom: 12px;
+      }
+      #other {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 140px;
+        overflow: auto;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--edge);
+        margin: 22px 0;
+      }
+      @media (max-width: 740px) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #login {
+          margin-top: 4vh;
+        }
+        header {
+          margin-bottom: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="row">
+        <b class="logo" aria-hidden="true">/:</b>
+        <div class="brand">AgentOS <span>Connect</span></div>
+      </div>
+      <nav hidden id="actions">
+        <span id="count"></span><button id="leave">Leave</button>
+      </nav>
+    </header>
+    <main>
+      <form class="panel" id="login" autocomplete="off">
+        <div class="tag">TEAM ROOM &nbsp; / &nbsp; 5 SEATS</div>
+        <h1>Join your team</h1>
+        <p class="muted">Use the IP and password on the Pi monitor.</p>
+        <label
+          >Pi IP address<input
+            id="host"
+            placeholder="10.42.0.1"
+            inputmode="decimal"
+            required
+        /></label>
+        <label
+          >Team password<input
+            id="key"
+            type="password"
+            placeholder="XXXX-XXXX-XXXX"
+            autocomplete="off"
+            required
+            maxlength="20"
+        /></label>
+        <label
+          >Your name<input
+            id="name"
+            maxlength="30"
+            placeholder="How you’ll appear"
+            required
+        /></label>
+        <p id="error" role="alert"></p>
+        <button class="primary" id="join">Connect</button>
+        <small
+          >Use trusted Wi-Fi, Ethernet or Tailscale. Local traffic is not
+          encrypted.</small
+        >
+      </form>
+      <section id="room" hidden>
+        <div id="people" class="people"></div>
+        <p id="notice" role="status"></p>
+        <div class="grid">
+          <section class="panel">
+            <h2>Team chat</h2>
+            <small id="ai">Assistant offline</small>
+            <div id="messages" role="log"></div>
+            <form id="compose" class="row">
+              <input
+                id="text"
+                aria-label="Message"
+                maxlength="2000"
+                placeholder="Message your team"
+                required
+                autocomplete="off"
+              />
+              <button class="primary">Send</button
+              ><button type="button" id="ask" disabled>Ask AI</button>
+            </form>
+            <small>Ask AI shares that prompt and reply with everyone.</small>
+          </section>
+          <section class="panel">
+            <h2>Shared notes</h2>
+            <textarea
+              id="notes"
+              aria-label="Shared notes"
+              maxlength="20000"
+              placeholder="Plan the work, list tasks, or paste a snippet…"
+            ></textarea>
+            <div class="row">
+              <button class="primary" id="save" disabled>Share notes</button
+              ><small id="status">Up to date</small>
+            </div>
+            <section id="conflict" hidden>
+              <p>
+                Someone else saved changes. Copy anything needed below before
+                replacing your draft.
+              </p>
+              <div id="other"></div>
+              <button id="reload">Use team version</button
+              ><button id="merge">Keep my draft to edit</button>
+            </section>
+            <hr />
+            <h2>Files</h2>
+            <small>5 MB each · 25 MB total · Tap a file to download</small>
+            <input id="file" type="file" aria-label="Share file" />
+            <div id="files"></div>
+          </section>
+        </div>
+        <p>
+          <small
+            >Temporary room. Save a copy before the Pi or service
+            restarts.</small
+          >
+        </p>
+      </section>
+    </main>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const node = (tag, text) => {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        return el;
+      };
+      let socket,
+        revision = 0,
+        dirty = false,
+        latest = "",
+        pending = false;
+      if (location.protocol !== "file:") $("host").value = location.hostname;
+      function reset(message) {
+        socket?.removeAllListeners();
+        socket?.disconnect();
+        socket = null;
+        $("room").hidden = $("actions").hidden = true;
+        $("login").hidden = false;
+        $("join").disabled = false;
+        $("key").value = "";
+        $("error").textContent = message;
+        $("text").value = "";
+        $("notes").value = "";
+        $("messages").replaceChildren();
+        $("files").replaceChildren();
+        $("notice").textContent = "";
+      }
+      function notice(msg) {
+        $("notice").textContent = msg || "";
+      }
+      function post(m) {
+        const row = node("article", "");
+        row.append(
+          node("b", m.name + (m.kind === "ask" ? " → AI" : "")),
+          node(
+            "small",
+            "   " +
+              new Date(m.at).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+          ),
+          node("div", m.body),
+        );
+        const list = $("messages");
+        list.append(row);
+        if (list.children.length > 100) list.firstChild.remove();
+        list.scrollTop = list.scrollHeight;
+      }
+      function files(list) {
+        $("files").replaceChildren();
+        for (const file of list) {
+          const row = node("div", "");
+          row.className = "row";
+          const get = node("button", file.filename),
+            del = node("button", "Remove");
+          get.onclick = () =>
+            socket.timeout(30000).emit("get", file.id, (err, data) => {
+              if (err || !data) return notice("File unavailable.");
+              const link = node("a", "");
+              link.href = URL.createObjectURL(
+                new Blob([data], { type: "application/octet-stream" }),
+              );
+              link.download = file.filename;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+            });
+          del.onclick = () => {
+            if (confirm("Remove this file for everyone?"))
+              socket.emit("remove", file.id);
+          };
+          row.append(
+            get,
+            del,
+            node(
+              "small",
+              file.name + " · " + Math.ceil(file.size / 1024) + " KB",
+            ),
+          );
+          $("files").append(row);
+        }
+      }
+      function changed() {
+        dirty = $("notes").value !== latest;
+        $("save").disabled = !dirty || pending || !$("conflict").hidden;
+        $("status").textContent = pending
+          ? "Sharing…"
+          : dirty
+            ? "Unsaved draft"
+            : "Up to date";
+      }
+      function notes(value, version) {
+        latest = value;
+        revision = version;
+        if (dirty && $("notes").value !== value) {
+          $("other").textContent = value;
+          $("conflict").hidden = false;
+        } else {
+          $("notes").value = value;
+          $("conflict").hidden = true;
+        }
+        changed();
+      }
+      $("reload").onclick = () => {
+        dirty = false;
+        notes(latest, revision);
+      };
+      $("merge").onclick = () => {
+        $("conflict").hidden = true;
+        changed();
+      };
+      $("notes").oninput = changed;
+      $("save").onclick = () => {
+        pending = true;
+        changed();
+        $("notes").readOnly = true;
+        const draft = $("notes").value;
+        socket.timeout(8000).emit("edit", draft, revision, (err, r) => {
+          pending = false;
+          $("notes").readOnly = false;
+          if (err) {
+            changed();
+            return notice("Save not confirmed. Check your connection.");
+          }
+          if (r.conflict) return notes(r.brief, r.version);
+          dirty = false;
+          notes(draft, r.version);
+        });
+      };
+      $("login").onsubmit = (e) => {
+        e.preventDefault();
+        const ip = $("host").value.trim(),
+          name = $("name").value.trim();
+        if (
+          !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) ||
+          ip.split(".").some((x) => String(+x) !== x || +x > 255) ||
+          !name
+        ) {
+          $("error").textContent = "Enter a valid IPv4 address and name.";
+          return;
+        }
+        const password = $("key")
+          .value.trim()
+          .toUpperCase()
+          .replace(/-/g, "")
+          .replace(/^(.{4})(.{4})(.{4})$/, "$1-$2-$3");
+        const url = "http://" + ip + ":8788";
+        if (location.protocol !== "file:" && ip !== location.hostname) {
+          $("error").textContent =
+            "Open " + url + " in your browser to use that Pi.";
+          return;
+        }
+        $("join").disabled = true;
+        $("error").textContent = "Connecting…";
+        socket = io(url, {
+          auth: { name, password },
+          transports: ["websocket"],
+          timeout: 7500,
+          reconnection: false,
+          forceNew: true,
+        });
+        socket.on("connect_error", (err) =>
+          reset(
+            err.message === "websocket error"
+              ? "Cannot reach the Pi. Check the IP and network."
+              : err.message,
+          ),
+        );
+        socket.on("disconnect", () =>
+          reset("Disconnected. Check the monitor and reconnect."),
+        );
+        socket.on("snapshot", (s) => {
+          $("key").value = "";
+          $("login").hidden = true;
+          $("room").hidden = $("actions").hidden = false;
+          dirty = pending = false;
+          $("notes").readOnly = false;
+          notes(s.brief, s.version);
+          s.messages.forEach(post);
+          files(s.files);
+        });
+        socket.on("people", (people, ai) => {
+          $("count").textContent = people.length + "/5 online";
+          $("people").replaceChildren(
+            ...people.map((n) => node("span", "● " + n)),
+          );
+          $("ai").textContent = ai
+            ? "● Laptop assistant online"
+            : "Assistant offline";
+          $("ask").disabled = !ai;
+        });
+        socket.on("post", post);
+        socket.on("files", files);
+        socket.on("notes", notes);
+        socket.on("notice", notice);
+      };
+      $("leave").onclick = () => reset("");
+      $("compose").onsubmit = (e) => {
+        e.preventDefault();
+        send("chat");
+      };
+      function send(type) {
+        if ($("text").value.trim()) {
+          notice("");
+          socket.emit(type, $("text").value);
+          $("text").value = "";
+        }
+      }
+      $("ask").onclick = () => send("ask");
+      $("file").onchange = async () => {
+        const file = $("file").files[0],
+          active = socket;
+        $("file").value = "";
+        if (!file) return;
+        if (file.size > 5242880) return notice("Choose a file up to 5 MB.");
+        notice("Sharing…");
+        try {
+          const data = await file.arrayBuffer();
+          if (active === socket)
+            socket
+              .timeout(30000)
+              .emit("share", file.name, data, (err, msg) =>
+                notice(err ? "Upload not confirmed." : msg),
+              );
+        } catch {
+          notice("Cannot read file.");
+        }
+      };
+    </script>
+  </body>
+</html>

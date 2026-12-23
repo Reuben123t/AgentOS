@@ -1,6 +1,8 @@
 # AgentOS
 
-**A shared workbench for up to four people, hosted on a machine you control.**
+**Host a shared workspace on a machine you control.**
+
+[AgentOS Connect](apps/connect/README.md) is the five-person Pi room for phones and laptops. Open `http://<monitor-IP>:8788` on a trusted network. The separate desktop workbench below supports four people.
 
 Run a release review, debug a Pi, or pair on a project. Everyone in the room can point at the same brief, tick off tasks and see the exact request someone wants to send to an AI tool. No model, cloud account or Raspberry Pi is required.
 
